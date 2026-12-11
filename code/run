@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 set -ex
 
+# Debug for the postprocessing hang: stack dumps on SIGUSR1 (sitecustomize.py) and a background sampler.
+export PYTHONPATH="$(pwd)${PYTHONPATH:+:$PYTHONPATH}"
+bash monitor.sh &
+trap "kill $! 2>/dev/null" EXIT
+
 # This is the master script for the capsule. When you click "Reproducible Run", the code in this file will execute.
 python -u run_capsule.py "$@"
