@@ -1,5 +1,26 @@
 #!/usr/bin/env bash
 set -e
 
-pip install --no-cache-dir https://github.com/alejoe91/spikeinterface/archive/2dab71b8ada7fc716e0555362ffe1eedf035b1ea.tar.gz
-python -c "import spikeinterface, probeinterface; from spikeinterface.core.analyzer_extension_core import BaseMetric; assert hasattr(BaseMetric, 'supports_spike_batches'), 'PR #4948 not installed'; print('spikeinterface', spikeinterface.__version__, 'probeinterface', probeinterface.__version__, 'PR #4948 OK')"
+# Test branch feat-spike-batching: SpikeInterface PR #4948 (quality metrics with
+# max_spikes_per_batch) backported onto 0.105.5, from alejoe91/spikeinterface@chronic-qc
+# (SI_BACKPORT), plus the PR's later commit SI_FIX ("fix: performance suggestions":
+# firing_range and presence_ratio bin edges and binning, spike counts computed once),
+# which chronic-qc does not have yet. The fix's diff applies cleanly on the backport,
+# gives identical metric values and leaves what lean_metrics.py checks unchanged.
+# When chronic-qc gets the fix, install that commit's tarball instead and drop the
+# patch step. Replaces the spikeinterface==0.105.2 installed above (and caps
+# probeinterface < 0.5).
+SI_BACKPORT=2dab71b8ada7fc716e0555362ffe1eedf035b1ea
+SI_FIX=ddc012d01c1ac81088f881b1581b9d9db8792ba1
+SI_FIX_SHA256=ae641190198341031fa2015049dc1c7d74a5d88630d656f72e57937471bff8d5
+
+work=$(mktemp -d)
+curl -fsSL "https://github.com/alejoe91/spikeinterface/archive/${SI_BACKPORT}.tar.gz" \
+    | tar xz -C "$work" --strip-components=1
+curl -fsSL "https://github.com/SpikeInterface/spikeinterface/commit/${SI_FIX}.diff" -o "$work/fix.diff"
+echo "${SI_FIX_SHA256}  $work/fix.diff" | sha256sum -c -
+(cd "$work" && git apply fix.diff)
+pip install --no-cache-dir "$work"
+rm -rf "$work"
+
+python -c "import spikeinterface, probeinterface; from spikeinterface.core.analyzer_extension_core import BaseMetric; from spikeinterface.metrics.utils import cache_spike_counts; assert hasattr(BaseMetric, 'supports_spike_batches'), 'PR #4948 not installed'; print('spikeinterface', spikeinterface.__version__, 'probeinterface', probeinterface.__version__, 'PR #4948 + fix OK')"
