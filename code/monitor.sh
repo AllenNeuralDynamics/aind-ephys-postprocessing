@@ -24,7 +24,7 @@ while true; do
     last_stack=$now
     # only processes older than 30 s, so sitecustomize has installed the SIGUSR1 handler
     for p in $(ps -p "$(pgrep -d, python)" -o pid=,etimes= 2>/dev/null | awk '$2 > 30 {print $1}'); do
-      log "stack dump pid=$p"; kill -USR1 "$p" 2>/dev/null
+      log "stack dump pid=$p"; kill -USR1 "$p" 2>/dev/null; sleep 1  # one at a time, so dumps do not interleave
     done
   fi
   sleep "$INTERVAL"
